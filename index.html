@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Summary statistics from the College-town home sales dataset.">
-  <title>College-town home sales</title>
+  <title>College-Town Home Sales Analysis (2026)</title>
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <script>
     try {
@@ -33,6 +36,8 @@
       --chart-line: #aab2bf;
       --shadow: rgb(23 32 51 / 5%);
       --error: #a12626;
+      --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-serif: "Source Serif 4", Georgia, serif;
     }
 
     :root[data-theme="dark"] {
@@ -60,17 +65,17 @@
       margin: 0;
       color: var(--ink);
       background: var(--paper);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      line-height: 1.5;
+      font-family: var(--font-sans);
+      line-height: 1.6;
     }
 
     .wrap {
-      width: min(1120px, calc(100% - 2rem));
+      width: min(1160px, calc(100% - 2rem));
       margin: 0 auto;
     }
 
     header {
-      padding: 4.5rem 0 3rem;
+      padding: 4rem 0 3.5rem;
       background: linear-gradient(135deg, #172033, #2457a6);
       color: #fff;
     }
@@ -93,7 +98,7 @@
     }
 
     .theme-toggle:hover { background: rgb(255 255 255 / 12%); }
-    .theme-toggle:focus-visible, .share-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .theme-toggle:focus-visible, .share-button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 
     .eyebrow {
       margin: 0 0 0.8rem;
@@ -104,13 +109,21 @@
       text-transform: uppercase;
     }
 
-    h1, h2, p { margin-top: 0; }
+    h1, h2, h3, h4, p { margin-top: 0; }
+
+    h1, h2, .insight-question {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+
+    a { color: var(--accent); }
 
     h1 {
-      max-width: 700px;
+      max-width: 760px;
       margin-bottom: 1rem;
-      font-size: clamp(2.3rem, 5vw, 4.5rem);
-      line-height: 1.03;
+      font-size: clamp(2.5rem, 6vw, 4.75rem);
+      line-height: 1.02;
       letter-spacing: -0.04em;
     }
 
@@ -144,13 +157,33 @@
       margin-bottom: 1rem;
     }
 
-    h2 { margin-bottom: 0; font-size: 1.65rem; }
+    h2 { margin-bottom: 0; font-size: clamp(1.45rem, 2.6vw, 1.9rem); line-height: 1.2; }
     .section-heading p { margin-bottom: 0; color: var(--muted); }
 
     .report-section { margin-bottom: 3rem; }
     .answer { max-width: 850px; margin: 0 0 1.25rem; font-size: 1.08rem; }
     .answer-detail { max-width: 850px; margin: -0.5rem 0 1.25rem; color: var(--muted); }
-    .load-status { color: var(--muted); font-size: 0.9rem; }
+    .load-status {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      width: fit-content;
+      margin: 0 0 2rem;
+      padding: 0.65rem 0.9rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: var(--card);
+      font-size: 0.9rem;
+    }
+    .load-status:empty { display: none; }
+    .load-status:not(:empty)::before {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      background: var(--accent);
+      content: "";
+    }
 
     .table-shell {
       overflow-x: auto;
@@ -197,7 +230,7 @@
       box-shadow: 0 8px 24px var(--shadow);
     }
     .chart-shell h3 { margin: 1rem 1rem 0; font-size: 1.05rem; }
-    .chart-shell svg { display: block; width: 100%; min-width: 780px; height: auto; }
+    .chart-shell svg { display: block; width: 100%; min-width: 780px; height: auto; font-family: var(--font-sans); }
     #q4-chart { min-width: 860px; }
     #q5-chart, #q6-chart { min-width: 920px; }
     .chart-axis { fill: var(--muted); font-size: 12px; }
@@ -228,8 +261,14 @@
       background: var(--control-surface);
       font: inherit;
     }
-    .interactive-controls input:focus, .interactive-controls select:focus {
-      outline: 3px solid var(--accent-soft);
+    .interactive-controls input:hover, .interactive-controls select:hover,
+    .explore-control select:hover, .explore-control input[type="number"]:hover,
+    .explore-comparison-controls select:hover { border-color: var(--accent); }
+    .interactive-controls input:focus-visible, .interactive-controls select:focus-visible,
+    .explore-control select:focus-visible, .explore-control input:focus-visible,
+    .explore-comparison-controls select:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
       border-color: var(--accent);
     }
     .interactive-table tr.winner { background: var(--accent-soft); }
@@ -255,7 +294,7 @@
     .rank-table td { vertical-align: middle; }
     .rank-change { color: var(--accent); font-weight: 700; }
     .chart-note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9rem; }
-    .insight-question { margin: 1.75rem 0 0.75rem; font-size: 1.2rem; }
+    .insight-question { margin: 1.75rem 0 0.75rem; font-size: 1.35rem; line-height: 1.3; }
     .table-caption { caption-side: bottom; padding: 0.75rem 1rem; color: var(--muted); text-align: left; font-size: 0.9rem; }
 
     .explore-controls {
@@ -278,10 +317,6 @@
       color: var(--ink);
       background: var(--control-surface);
       font: inherit;
-    }
-    .explore-control select:focus, .explore-control input:focus {
-      outline: 3px solid var(--accent-soft);
-      border-color: var(--accent);
     }
     .distance-filter { grid-column: 1 / -1; }
     .distance-range {
@@ -308,6 +343,7 @@
       background: transparent;
       pointer-events: none;
     }
+    .distance-range input[type="range"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 0.5rem; }
     .distance-range input[type="range"]::-webkit-slider-runnable-track { height: 0.35rem; background: transparent; }
     .distance-range input[type="range"]::-moz-range-track { height: 0.35rem; background: transparent; }
     .distance-range input[type="range"]::-webkit-slider-thumb {
@@ -356,8 +392,12 @@
       box-shadow: 0 8px 24px var(--shadow);
     }
     .leaflet-container { color: var(--ink); font: inherit; }
+    .leaflet-tile-pane { transition: filter 180ms ease; }
+    :root[data-theme="dark"] .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
     .leaflet-popup-content-wrapper, .leaflet-popup-tip { color: var(--ink); background: var(--card); }
-    .leaflet-control-attribution { font-size: 0.68rem; }
+    .leaflet-control-attribution { color: var(--muted); background: var(--card) !important; font-size: 0.68rem; }
+    .leaflet-bar a { color: var(--ink); background: var(--card); border-bottom-color: var(--line); }
+    .leaflet-bar a:hover { background: var(--surface-soft); }
     .map-status { min-height: 1.5em; margin: 0.5rem 0 0; color: var(--muted); font-size: 0.9rem; }
     .explore-comparison-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
     .explore-comparison-controls label { display: grid; gap: 0.4rem; font-weight: 700; }
@@ -371,7 +411,6 @@
       background: var(--control-surface);
       font: inherit;
     }
-    .explore-comparison-controls select:focus { outline: 3px solid var(--accent-soft); border-color: var(--accent); }
     .comparison-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
     .comparison-card { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--card); }
     .comparison-card h4 { margin: 0 0 0.8rem; overflow-wrap: anywhere; font-size: 1rem; }
@@ -403,6 +442,7 @@
       cursor: pointer;
     }
     .sort-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .sort-button:hover { color: var(--accent); background: var(--surface-soft); }
     .sort-icon { flex: 0 0 1rem; width: 1rem; height: 1rem; overflow: visible; }
     .sort-icon path { fill: none; stroke: var(--chart-line); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
     .sort-icon path.active { stroke: var(--accent); stroke-width: 2.5; }
@@ -424,7 +464,7 @@
     footer p { margin-bottom: 0.35rem; }
 
     @media (max-width: 700px) {
-      header { padding: 3rem 0 2.5rem; }
+      header { padding: 2.75rem 0 2.5rem; }
       .explore-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .section-heading { display: block; }
       .section-heading p { margin-top: 0.35rem; }
@@ -441,6 +481,8 @@
       .explore-results col:nth-child(4) { width: 18%; }
       .explore-results col:nth-child(7) { width: 18%; }
       .data-methods { padding: 1rem; }
+      main { padding-top: 1.75rem; }
+      .rule { padding: 0.85rem; }
     }
   </style>
 </head>
@@ -1673,7 +1715,6 @@
 
       const mapStatus = document.querySelector("#explore-map-status");
       let map;
-      let tileLayer;
       const mapMarkers = new Map();
       const mapStyle = () => {
         const styles = getComputedStyle(document.documentElement);
@@ -1702,11 +1743,9 @@
           return;
         }
         map = L.map("explore-map", { scrollWheelZoom: false });
-        tileLayer = L.tileLayer(
-          document.documentElement.dataset.theme === "dark"
-            ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-          { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>', maxZoom: 19 }
+        L.tileLayer(
+          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+          { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>', maxZoom: 19 }
         ).addTo(map);
         const maximumSales = Math.max(...cities.map((city) => city.latitudes.length));
         const bounds = [];
@@ -1739,9 +1778,6 @@
         if (bounds.length) map.fitBounds(bounds, { padding: [24, 24] });
         mapStatus.textContent = `${cities.length.toLocaleString("en-US")} cities. Marker size reflects the number of sales; position is the median latitude and longitude.`;
         window.addEventListener("themechange", () => {
-          tileLayer.setUrl(document.documentElement.dataset.theme === "dark"
-            ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png");
           updateMapSelection(locationSelect.value);
         });
       };
