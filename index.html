@@ -199,6 +199,8 @@
     .rank-table td { vertical-align: middle; }
     .rank-change { color: var(--accent); font-weight: 700; }
     .chart-note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9rem; }
+    .insight-question { margin: 1.75rem 0 0.75rem; font-size: 1.2rem; }
+    .table-caption { caption-side: bottom; padding: 0.75rem 1rem; color: var(--muted); text-align: left; font-size: 0.9rem; }
 
     .status { padding: 1.5rem; color: var(--muted); text-align: center; }
     .error { color: #a12626; }
@@ -480,6 +482,36 @@
         <svg id="q10-chart" viewBox="0 0 1000 500" role="img" aria-labelledby="q10-chart-title q10-chart-description"></svg>
       </div>
       <p class="chart-note">Budget is inclusive and is capped to the valid-price scope of $10,000 through $5,000,000. The minimum bedroom count is inclusive. The median and histogram exclude blank campus distances; the answer reports both qualifying sales and sales with a recorded distance. Accent marks the median and its histogram bin.</p>
+    </section>
+
+    <section class="report-section" aria-labelledby="insights-heading">
+      <div class="section-heading">
+        <h2 id="insights-heading">Insights</h2>
+      </div>
+
+      <h3 class="insight-question">P1. Data quality: handling extreme sale prices</h3>
+      <p class="answer">Sale prices include 40 records below $10,000 (including four below $1,000 and one $0) and 31 above $5,000,000, including Athens’s $81,510,000 sale. Those extremes can pull a mean far from typical prices, so I use $10,000–$5,000,000, inclusive, as the valid-price scope for Q3 and the price-filtered analyses. Q2 deliberately reports all recorded prices; the table therefore pairs its unfiltered city mean with Q3’s capped mean and ranks, rather than relabeling Q2. Applying the same cap across cities excludes 71 of 35,442 records and leaves 35,371. Athens’s mean falls from $491,377 to $455,639 and its rank moves from #9 to #11, a two-place drop. Charlottesville falls from $795,161 to $759,055 but stays at #4. Madison moves up one place, #10 to #9, while its rounded mean remains $477,144. State College also moves up one, #11 to #10, even though its mean rises from $473,504 to $474,550: removing low-price transactions can raise a mean. The cap retains both endpoints and is applied to each qualifying sale; it does not alter or deduplicate raw records. Means are rounded to the nearest dollar, while ranks use unrounded means, matching Q2 and Q3.</p>
+      <div class="table-shell">
+        <table id="insights-price-table">
+          <caption class="table-caption">Before-and-after city means and ranks, calculated from the CSV using Q2’s all-price scope and Q3’s inclusive valid-price scope.</caption>
+          <thead>
+            <tr>
+              <th scope="col">City</th>
+              <th scope="col" class="numeric">All-price mean</th>
+              <th scope="col" class="numeric">All-price rank</th>
+              <th scope="col" class="numeric">Valid-price mean</th>
+              <th scope="col" class="numeric">Valid-price rank</th>
+              <th scope="col">Rank movement</th>
+            </tr>
+          </thead>
+          <tbody id="insights-price-table-body">
+            <tr><td colspan="6" class="status">Calculating comparison from the dataset…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="insight-question">P2. Working with a coding agent</h3>
+      <p class="answer">I found the agent most valuable once the analytical rules were settled. After I verified the CSV aggregations, it turned them into clean, responsive SVG bar, slope, lollipop, line and histogram charts, then connected Q7–Q10 to live browser-side controls in minutes; doing the HTML and JavaScript wiring by hand would have taken me longer. The trade-off is that this is not a hands-off notebook: I had to approve tool calls step by step, and I denied local-preview commands such as <code>python -m http.server</code> because a server that waits indefinitely is a poor fit for the cloud sandbox. I also had to specify and check edge cases rather than assume the first output was complete: Q5 must report every campus in a four-way tie, and Q8/Q10 must enforce the $10,000–$5,000,000 scope even when a visitor enters wider price values. For quick, ad-hoc exploration and sanity-checking raw anomalies, I still prefer pandas or SQL in Jupyter: the queries are direct, intermediate rows are easy to inspect, and I can test a suspicious sale without navigating an edit workflow. For turning verified rules into a polished, interactive public site, I prefer the coding agent. It handles repetitive presentation work quickly, while I remain responsible for the definitions, checks and final judgment.</p>
     </section>
   </main>
 
@@ -1291,6 +1323,31 @@
       });
     }
 
+    function renderInsights(q3Stats) {
+      const selectedCities = [["Athens", "GA"], ["Charlottesville", "VA"], ["Madison", "WI"], ["State College", "PA"]];
+      const byCity = new Map(q3Stats.map((city) => [JSON.stringify([city.city, city.state]), city]));
+      const body = document.querySelector("#insights-price-table-body");
+      body.replaceChildren();
+
+      selectedCities.forEach(([name, state]) => {
+        const city = byCity.get(JSON.stringify([name, state]));
+        if (!city) throw new Error(`The dataset does not contain ${name}, ${state}, required for the Insights comparison.`);
+        const row = document.createElement("tr");
+        addCell(row, `${city.city}, ${city.state}`);
+        addCell(row, currency.format(city.mean), "numeric");
+        addCell(row, String(city.rank), "numeric");
+        addCell(row, currency.format(city.validMean), "numeric");
+        addCell(row, String(city.validRank), "numeric");
+        const movement = city.validRank - city.rank;
+        const label = movement === 0
+          ? "No change"
+          : `${movement < 0 ? "Up" : "Down"} ${Math.abs(movement)} ${Math.abs(movement) === 1 ? "place" : "places"}`;
+        const movementCell = addCell(row, label);
+        if (movement !== 0) movementCell.className = "rank-change";
+        body.append(row);
+      });
+    }
+
     function showError(message) {
       document.querySelector("#load-status").textContent = "Unable to load data.";
       for (const id of ["q1-answer", "q2-answer", "q3-answer", "q4-answer", "q5-answer", "q6-answer", "q7-answer", "q8-answer", "q9-answer", "q10-answer"]) {
@@ -1511,6 +1568,7 @@
         });
         document.querySelector("#q3-status").hidden = true;
         document.querySelector("#q3-table").hidden = false;
+        renderInsights(q3Stats);
 
         const largestIncrease = q4Stats[0];
         const tiedIncreases = q4Stats.filter((item) => Math.abs(item.changePercent - largestIncrease.changePercent) < 1e-10);
