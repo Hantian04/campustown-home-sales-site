@@ -133,6 +133,26 @@
     .legend span { display: inline-flex; gap: 0.4rem; align-items: center; }
     .legend i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--accent); }
     .legend .median-key { background: #718096; }
+    .chart-shell {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 0.75rem;
+      background: var(--card);
+      box-shadow: 0 8px 24px rgb(23 32 51 / 5%);
+    }
+    .chart-shell h3 { margin: 1rem 1rem 0; font-size: 1.05rem; }
+    .chart-shell svg { display: block; width: 100%; min-width: 780px; height: auto; }
+    #q4-chart { min-width: 860px; }
+    .chart-axis { fill: var(--muted); font-size: 12px; }
+    .chart-label { fill: var(--ink); font-size: 12px; }
+    .chart-value { fill: var(--ink); font-size: 12px; font-weight: 700; }
+    .chart-key { fill: var(--muted); font-size: 11px; }
+    .chart-grid { stroke: var(--line); stroke-width: 1; }
+    .chart-highlight { fill: var(--accent); stroke: var(--accent); }
+    .chart-neutral { fill: #718096; stroke: #718096; }
+    .rank-table td { vertical-align: middle; }
+    .rank-change { color: var(--accent); font-weight: 700; }
+    .chart-note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9rem; }
 
     .status { padding: 1.5rem; color: var(--muted); text-align: center; }
     .error { color: #a12626; }
@@ -159,7 +179,7 @@
     <div class="wrap">
       <p class="eyebrow">College-town home sales · March 2026</p>
       <h1>What homes sold for near college campuses</h1>
-      <p class="intro">Two questions about sale prices across college towns, answered directly from the underlying sales records.</p>
+      <p class="intro">Four questions about sale prices across college towns, answered directly from the underlying sales records.</p>
     </div>
   </header>
 
@@ -217,6 +237,70 @@
               <th scope="col" class="numeric">Median sale price</th>
               <th scope="col" class="numeric">Mean above median</th>
               <th scope="col" class="bar-cell">Mean / median comparison</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="q3-heading">
+      <div class="section-heading">
+        <h2 id="q3-heading">Q3. How do cities rank by mean sale price?</h2>
+        <p>All 18 cities, ranked twice</p>
+      </div>
+      <p id="q3-answer" class="answer">Calculating city mean rankings…</p>
+      <p id="q3-ties" class="answer-detail"></p>
+      <div class="chart-shell">
+        <h3 id="q3-chart-title">City mean-price rank shifts</h3>
+        <svg id="q3-chart" viewBox="0 0 1000 590" role="img" aria-labelledby="q3-chart-title q3-chart-description">
+          <desc id="q3-chart-description">Rank positions for every city using all sale prices and valid sale prices. Rank 1 is the highest mean.</desc>
+        </svg>
+      </div>
+      <p class="chart-note">Means are ranked using their unrounded values and displayed to the nearest dollar. Valid prices are $10,000 to $5,000,000 inclusive; ties share a rank.</p>
+      <div class="table-shell">
+        <div id="q3-status" class="status">Loading city mean rankings…</div>
+        <table id="q3-table" class="rank-table" hidden>
+          <thead>
+            <tr>
+              <th scope="col" class="numeric">All-price rank</th>
+              <th scope="col">City</th>
+              <th scope="col" class="numeric">All-price mean</th>
+              <th scope="col" class="numeric">Valid-price rank</th>
+              <th scope="col" class="numeric">Valid-price mean</th>
+              <th scope="col">Rank change</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="q4-heading">
+      <div class="section-heading">
+        <h2 id="q4-heading">Q4. How did campus-area median prices change?</h2>
+        <p>All 11 university areas, 2024 to 2025</p>
+      </div>
+      <p id="q4-answer" class="answer">Calculating campus-area median price changes…</p>
+      <p id="q4-decreases" class="answer-detail"></p>
+      <div class="chart-shell">
+        <h3 id="q4-chart-title">Median sale-price change by campus area</h3>
+        <svg id="q4-chart" viewBox="0 0 1000 610" role="img" aria-labelledby="q4-chart-title q4-chart-description">
+          <desc id="q4-chart-description">Percent change in each university area's median valid sale price from 2024 to 2025. Positive values are increases; negative values are decreases.</desc>
+        </svg>
+      </div>
+      <p class="chart-note">Valid prices are $10,000 to $5,000,000 inclusive. Sale year comes from <code>sale_date</code>; medians use only sales dated 2024 or 2025. Accent color highlights the largest increase and all decreases.</p>
+      <div class="table-shell">
+        <div id="q4-status" class="status">Loading campus-area medians…</div>
+        <table id="q4-table" hidden>
+          <thead>
+            <tr>
+              <th scope="col">Campus area</th>
+              <th scope="col" class="numeric">2024 median</th>
+              <th scope="col" class="numeric">2025 median</th>
+              <th scope="col" class="numeric">Percent change</th>
+              <th scope="col" class="numeric">2024 sales</th>
+              <th scope="col" class="numeric">2025 sales</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -308,13 +392,173 @@
       cell.append(bar);
     }
 
+    function svgElement(name, attributes = {}, text = "") {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+      Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
+      if (text) element.textContent = text;
+      return element;
+    }
+
+    function setSvgText(element, x, y, text, className, anchor) {
+      element.append(svgElement("text", {
+        x,
+        y,
+        class: className,
+        "text-anchor": anchor || "start"
+      }, text));
+    }
+
+    function rankCities(cities, priceKey) {
+      const sorted = cities
+        .filter((city) => city[priceKey].length)
+        .map((city) => {
+          const prices = city[priceKey];
+          return {
+            ...city,
+            count: prices.length,
+            sum: prices.reduce((total, price) => total + price, 0),
+            mean: prices.reduce((total, price) => total + price, 0) / prices.length
+          };
+        })
+        .sort((a, b) => (b.sum * a.count) - (a.sum * b.count));
+
+      let previous = null;
+      let rank = 0;
+      sorted.forEach((city, index) => {
+        if (!previous || city.sum * previous.count !== previous.sum * city.count) rank = index + 1;
+        city.rank = rank;
+        previous = city;
+      });
+      return sorted;
+    }
+
+    function drawQ3Chart(allRanks, validRanks) {
+      const svg = document.querySelector("#q3-chart");
+      const byCity = new Map(validRanks.map((city) => [JSON.stringify([city.city, city.state]), city]));
+      const top = 88;
+      const rowHeight = 27;
+      const leftX = 570;
+      const rightX = 800;
+      const yForRank = (rank) => top + (rank - 1) * rowHeight;
+      svg.replaceChildren(svgElement("desc", { id: "q3-chart-description" },
+        "Rank positions for all 18 cities using all sale prices and valid sale prices. Rank 1 is the highest mean."));
+      setSvgText(svg, leftX, 36, "All sale prices", "chart-axis", "middle");
+      setSvgText(svg, rightX, 36, "Valid sale prices", "chart-axis", "middle");
+      svg.append(svgElement("text", {
+        x: 30,
+        y: 318,
+        class: "chart-axis",
+        transform: "rotate(-90 30 318)",
+        "text-anchor": "middle"
+      }, "Rank (1 = highest mean)"));
+
+      for (let rank = 1; rank <= allRanks.length; rank += 1) {
+        const y = yForRank(rank);
+        svg.append(svgElement("line", { x1: 195, y1: y, x2: 850, y2: y, class: "chart-grid" }));
+      }
+
+      allRanks.forEach((city) => {
+        const key = JSON.stringify([city.city, city.state]);
+        const valid = byCity.get(key);
+        const changed = city.rank !== valid.rank;
+        const colorClass = changed ? "chart-highlight" : "chart-neutral";
+        const y1 = yForRank(city.rank);
+        const y2 = yForRank(valid.rank);
+        const group = svgElement("g", {
+          "aria-label": `${city.city}, ${city.state}: rank ${city.rank} using all prices and rank ${valid.rank} using valid prices`
+        });
+        group.append(svgElement("title", {}, `${city.city}, ${city.state}: all prices rank ${city.rank}; valid prices rank ${valid.rank}`));
+        group.append(svgElement("line", {
+          x1: leftX,
+          y1,
+          x2: rightX,
+          y2,
+          stroke: changed ? "var(--accent)" : "#aab2bf",
+          "stroke-width": changed ? 3 : 1.5
+        }));
+        group.append(svgElement("circle", { cx: leftX, cy: y1, r: 5, class: colorClass }));
+        group.append(svgElement("circle", { cx: rightX, cy: y2, r: 5, class: colorClass }));
+        group.append(svgElement("text", {
+          x: 180, y: y1 + 4, class: changed ? "chart-label chart-highlight" : "chart-label", "text-anchor": "end"
+        }, `${city.city}, ${city.state}`));
+        group.append(svgElement("text", {
+          x: leftX - 12, y: y1 + 4, class: "chart-value", "text-anchor": "end"
+        }, String(city.rank)));
+        group.append(svgElement("text", {
+          x: rightX + 12, y: y2 + 4, class: "chart-value"
+        }, String(valid.rank)));
+        svg.append(group);
+      });
+      setSvgText(svg, 900, 118, "Highlighted cities", "chart-axis", "start");
+      svg.append(svgElement("line", { x1: 900, y1: 137, x2: 940, y2: 137, stroke: "var(--accent)", "stroke-width": 3 }));
+      setSvgText(svg, 900, 158, "changed rank", "chart-key", "start");
+    }
+
+    function drawQ4Chart(stats) {
+      const svg = document.querySelector("#q4-chart");
+      const left = 450;
+      const right = 920;
+      const top = 82;
+      const rowHeight = 42;
+      const minValue = Math.min(0, ...stats.map((item) => item.changePercent));
+      const maxValue = Math.max(0, ...stats.map((item) => item.changePercent));
+      const tickStep = 2;
+      const minTick = Math.floor(minValue / tickStep) * tickStep;
+      const maxTick = Math.ceil(maxValue / tickStep) * tickStep;
+      const scale = (value) => left + ((value - minTick) / (maxTick - minTick)) * (right - left);
+      const winners = stats.filter((item) => Math.abs(item.changePercent - stats[0].changePercent) < 1e-10);
+      const decreases = stats.filter((item) => item.changePercent < 0);
+      const highlighted = new Set([...winners, ...decreases].map((item) => item.university));
+
+      svg.replaceChildren(svgElement("desc", { id: "q4-chart-description" },
+        "Percent change in median valid sale price from 2024 to 2025 for all 11 campus areas."));
+      for (let tick = minTick; tick <= maxTick; tick += tickStep) {
+        const x = scale(tick);
+        svg.append(svgElement("line", { x1: x, y1: top - 8, x2: x, y2: top + rowHeight * stats.length - 4, class: tick === 0 ? "chart-axis" : "chart-grid" }));
+        setSvgText(svg, x, 48, `${tick}%`, "chart-axis", "middle");
+      }
+      setSvgText(svg, (left + right) / 2, 24, "Percent change in median sale price (2024 to 2025)", "chart-axis", "middle");
+
+      stats.forEach((item, index) => {
+        const y = top + index * rowHeight + 12;
+        const start = scale(Math.min(0, item.changePercent));
+        const end = scale(Math.max(0, item.changePercent));
+        const isHighlighted = highlighted.has(item.university);
+        const group = svgElement("g", {
+          "aria-label": `${item.university}: ${percent.format(item.changePercent)} percent, from ${currency.format(item.median2024)} in 2024 to ${currency.format(item.median2025)} in 2025`
+        });
+        group.append(svgElement("title", {}, `${item.university}: ${currency.format(item.median2024)} to ${currency.format(item.median2025)} (${percent.format(item.changePercent)}%)`));
+        group.append(svgElement("text", {
+          x: 16,
+          y: y + 4,
+          class: isHighlighted ? "chart-label chart-highlight" : "chart-label"
+        }, item.university));
+        group.append(svgElement("rect", {
+          x: start,
+          y: y - 9,
+          width: Math.max(1, end - start),
+          height: 18,
+          rx: 4,
+          class: isHighlighted ? "chart-highlight" : "chart-neutral"
+        }));
+        const valueX = item.changePercent < 0 ? start - 8 : end + 8;
+        group.append(svgElement("text", {
+          x: valueX,
+          y: y + 4,
+          class: "chart-value",
+          "text-anchor": item.changePercent < 0 ? "end" : "start"
+        }, `${percent.format(item.changePercent)}%`));
+        svg.append(group);
+      });
+    }
+
     function showError(message) {
       document.querySelector("#load-status").textContent = "Unable to load data.";
-      for (const id of ["q1-answer", "q2-answer"]) {
+      for (const id of ["q1-answer", "q2-answer", "q3-answer", "q4-answer"]) {
         document.querySelector(`#${id}`).textContent = message;
         document.querySelector(`#${id}`).classList.add("error");
       }
-      for (const id of ["q1-status", "q2-status"]) {
+      for (const id of ["q1-status", "q2-status", "q3-status", "q4-status"]) {
         const status = document.querySelector(`#${id}`);
         status.className = "status error";
         status.textContent = message;
@@ -327,6 +571,7 @@
         if (!response.ok) throw new Error(`Could not load the dataset (${response.status}).`);
         const rows = parseCSV(await response.text());
         const cities = new Map();
+        const campuses = new Map();
 
         rows.forEach((row) => {
           const price = row.sale_price.trim() === "" ? NaN : Number(row.sale_price);
@@ -338,6 +583,13 @@
           const city = cities.get(key);
           city.allPrices.push(price);
           if (price >= MIN_VALID_PRICE && price <= MAX_VALID_PRICE) city.validPrices.push(price);
+
+          if (!campuses.has(row.university)) campuses.set(row.university, { university: row.university, prices2024: [], prices2025: [] });
+          if (price >= MIN_VALID_PRICE && price <= MAX_VALID_PRICE) {
+            const year = row.sale_date.slice(0, 4);
+            if (year === "2024") campuses.get(row.university).prices2024.push(price);
+            if (year === "2025") campuses.get(row.university).prices2025.push(price);
+          }
         });
 
         const cityStats = [...cities.values()];
@@ -362,7 +614,35 @@
           })
           .sort((a, b) => b.gapPercent - a.gapPercent);
 
-        if (!q1Stats.length || !q2Stats.length) throw new Error("The dataset does not contain enough valid city prices to calculate the report.");
+        const allMeanRanks = rankCities(cityStats, "allPrices");
+        const validMeanRanks = rankCities(cityStats, "validPrices");
+        const validByCity = new Map(validMeanRanks.map((city) => [JSON.stringify([city.city, city.state]), city]));
+        const q3Stats = allMeanRanks.map((city) => ({
+          ...city,
+          validRank: validByCity.get(JSON.stringify([city.city, city.state])).rank,
+          validMean: validByCity.get(JSON.stringify([city.city, city.state])).mean,
+          validCount: validByCity.get(JSON.stringify([city.city, city.state])).count
+        }));
+        const q4Stats = [...campuses.values()]
+          .filter((campus) => campus.prices2024.length && campus.prices2025.length)
+          .map((campus) => {
+            const median2024 = median(campus.prices2024);
+            const median2025 = median(campus.prices2025);
+            return {
+              ...campus,
+              median2024,
+              median2025,
+              count2024: campus.prices2024.length,
+              count2025: campus.prices2025.length,
+              changePercent: ((median2025 - median2024) / median2024) * 100
+            };
+          })
+          .sort((a, b) => b.changePercent - a.changePercent);
+
+        if (!q1Stats.length || !q2Stats.length || allMeanRanks.length !== 18 || validMeanRanks.length !== 18) {
+          throw new Error("The dataset does not contain enough city prices to calculate all four report sections.");
+        }
+        if (q4Stats.length !== 11) throw new Error("The dataset does not contain 2024 and 2025 valid prices for all 11 campus areas.");
 
         const q1Winner = q1Stats[0];
         document.querySelector("#q1-answer").textContent =
@@ -403,6 +683,69 @@
         });
         document.querySelector("#q2-status").hidden = true;
         document.querySelector("#q2-table").hidden = false;
+
+        const changedCities = q3Stats.filter((city) => city.rank !== city.validRank);
+        const changeText = changedCities.length
+          ? changedCities.map((city) => {
+            const movement = Math.abs(city.validRank - city.rank);
+            return `${city.city}, ${city.state} (${city.rank} to ${city.validRank}, ${movement} ${movement === 1 ? "position" : "positions"} ${city.validRank > city.rank ? "lower" : "higher"})`;
+          }).join("; ")
+          : "No cities change rank.";
+        document.querySelector("#q3-answer").textContent =
+          `Using all recorded prices, ${allMeanRanks[0].city}, ${allMeanRanks[0].state} ranks first with a mean of ${currency.format(allMeanRanks[0].mean)}. Using only valid prices, ${validMeanRanks[0].city}, ${validMeanRanks[0].state} ranks first with a mean of ${currency.format(validMeanRanks[0].mean)}. Rank changes: ${changeText}.`;
+        const rankTies = (ranked, label) => {
+          const byRank = new Map();
+          ranked.forEach((city) => {
+            if (!byRank.has(city.rank)) byRank.set(city.rank, []);
+            byRank.get(city.rank).push(`${city.city}, ${city.state}`);
+          });
+          return [...byRank.values()].filter((group) => group.length > 1).map((group) => `${label}: ${group.join(" and ")}`);
+        };
+        const tieDescriptions = [...rankTies(allMeanRanks, "all prices"), ...rankTies(validMeanRanks, "valid prices")];
+        document.querySelector("#q3-ties").textContent = tieDescriptions.length
+          ? `Tied means share a rank. Ties: ${tieDescriptions.join("; ")}.`
+          : "No exact mean ties occur in either ranking.";
+        drawQ3Chart(allMeanRanks, validMeanRanks);
+
+        const q3Body = document.querySelector("#q3-table tbody");
+        q3Stats.forEach((city) => {
+          const row = document.createElement("tr");
+          addCell(row, String(city.rank), "numeric");
+          addCell(row, `${city.city}, ${city.state}`);
+          addCell(row, currency.format(city.mean), "numeric");
+          addCell(row, String(city.validRank), "numeric");
+          addCell(row, currency.format(city.validMean), "numeric");
+          const movement = city.validRank - city.rank;
+          const changeCell = addCell(row, movement === 0 ? "No change" : `${movement > 0 ? "Down" : "Up"} ${Math.abs(movement)} ${Math.abs(movement) === 1 ? "place" : "places"}`);
+          if (movement) changeCell.className = "rank-change";
+          q3Body.append(row);
+        });
+        document.querySelector("#q3-status").hidden = true;
+        document.querySelector("#q3-table").hidden = false;
+
+        const largestIncrease = q4Stats[0];
+        const tiedIncreases = q4Stats.filter((item) => Math.abs(item.changePercent - largestIncrease.changePercent) < 1e-10);
+        document.querySelector("#q4-answer").textContent =
+          `Largest increase${tiedIncreases.length > 1 ? " (tie)" : ""}: ${tiedIncreases.map((item) => `${item.university} rose from ${currency.format(item.median2024)} in 2024 to ${currency.format(item.median2025)} in 2025 (${percent.format(item.changePercent)}%)`).join("; ")}.`;
+        const decreaseAreas = q4Stats.filter((item) => item.changePercent < 0);
+        document.querySelector("#q4-decreases").textContent = decreaseAreas.length
+          ? `Campus areas with decreases: ${decreaseAreas.map((item) => `${item.university} (${currency.format(item.median2024)} to ${currency.format(item.median2025)}, ${percent.format(item.changePercent)}%)`).join("; ")}.`
+          : "No campus areas had a decrease.";
+        drawQ4Chart(q4Stats);
+
+        const q4Body = document.querySelector("#q4-table tbody");
+        q4Stats.forEach((campus) => {
+          const row = document.createElement("tr");
+          addCell(row, campus.university);
+          addCell(row, currency.format(campus.median2024), "numeric");
+          addCell(row, currency.format(campus.median2025), "numeric");
+          addCell(row, `${percent.format(campus.changePercent)}%`, "numeric");
+          addCell(row, campus.count2024.toLocaleString("en-US"), "numeric");
+          addCell(row, campus.count2025.toLocaleString("en-US"), "numeric");
+          q4Body.append(row);
+        });
+        document.querySelector("#q4-status").hidden = true;
+        document.querySelector("#q4-table").hidden = false;
         document.querySelector("#load-status").textContent = "";
       } catch (error) {
         showError(error instanceof Error ? error.message : "The report could not be calculated.");
