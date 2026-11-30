@@ -143,6 +143,7 @@
     .chart-shell h3 { margin: 1rem 1rem 0; font-size: 1.05rem; }
     .chart-shell svg { display: block; width: 100%; min-width: 780px; height: auto; }
     #q4-chart { min-width: 860px; }
+    #q5-chart, #q6-chart { min-width: 920px; }
     .chart-axis { fill: var(--muted); font-size: 12px; }
     .chart-label { fill: var(--ink); font-size: 12px; }
     .chart-value { fill: var(--ink); font-size: 12px; font-weight: 700; }
@@ -179,7 +180,7 @@
     <div class="wrap">
       <p class="eyebrow">College-town home sales · March 2026</p>
       <h1>What homes sold for near college campuses</h1>
-      <p class="intro">Four questions about sale prices across college towns, answered directly from the underlying sales records.</p>
+      <p class="intro">Six questions about home sales across college towns, answered directly from the underlying sales records.</p>
     </div>
   </header>
 
@@ -187,8 +188,8 @@
     <aside class="rule">
       <div aria-hidden="true">i</div>
       <div>
-        <strong>Price rules</strong>
-        <p>Q1 includes sale prices from $10,000 through $5,000,000, inclusive. Q2 includes every recorded sale price, with no price rule.</p>
+        <strong>Analysis filters</strong>
+        <p>Q1 and Q5–Q6 use sale prices from $10,000 through $5,000,000, inclusive. Q2 uses every recorded sale price, with no price rule. Q5 also requires both listing and contract dates; Q6 also requires a positive annual tax below 10% of the sale price.</p>
       </div>
     </aside>
 
@@ -307,6 +308,36 @@
         </table>
       </div>
     </section>
+
+    <section class="report-section" aria-labelledby="q5-heading">
+      <div class="section-heading">
+        <h2 id="q5-heading">Q5. Which campus areas have the longest and shortest time on market?</h2>
+        <p>Median days from listing to contract across all 11 university areas</p>
+      </div>
+      <p id="q5-answer" class="answer">Calculating campus-area days on market…</p>
+      <div class="chart-shell">
+        <h3 id="q5-chart-title">Median days on market by campus area</h3>
+        <svg id="q5-chart" viewBox="0 0 1000 550" role="img" aria-labelledby="q5-chart-title q5-chart-description">
+          <desc id="q5-chart-description">Median days from listing to contract for all 11 campus areas.</desc>
+        </svg>
+      </div>
+      <p class="chart-note">DOM is <code>contract_date - list_date</code> in days. Only rows with a valid sale price and both dates are included; blank dates are excluded, not counted as zero. Each CSV row is retained by its listing ID. Accent color marks the fastest area(s) and the slowest area.</p>
+    </section>
+
+    <section class="report-section" aria-labelledby="q6-heading">
+      <div class="section-heading">
+        <h2 id="q6-heading">Q6. Which campus areas have the highest and lowest property-tax burden?</h2>
+        <p>Total annual tax divided by total sale price across all 11 university areas</p>
+      </div>
+      <p id="q6-answer" class="answer">Calculating campus-area property-tax burdens…</p>
+      <div class="chart-shell">
+        <h3 id="q6-chart-title">Annual property tax as a share of sale price</h3>
+        <svg id="q6-chart" viewBox="0 0 1000 550" role="img" aria-labelledby="q6-chart-title q6-chart-description">
+          <desc id="q6-chart-description">Ratio of summed annual property taxes to summed sale prices for all 11 campus areas.</desc>
+        </svg>
+      </div>
+      <p class="chart-note">Only rows with a valid sale price and annual tax greater than zero but less than 10% of sale price are included. Rates use the ratio of sums, not the average of individual tax rates. Each CSV row is retained by its listing ID. Accent color marks the lowest and highest tax burden.</p>
+    </section>
   </main>
 
   <footer>
@@ -406,6 +437,133 @@
         class: className,
         "text-anchor": anchor || "start"
       }, text));
+    }
+
+    function drawQ5Chart(stats) {
+      const svg = document.querySelector("#q5-chart");
+      const left = 455;
+      const right = 820;
+      const top = 88;
+      const rowHeight = 34;
+      const step = 5;
+      const minTick = Math.floor(Math.min(0, ...stats.map((item) => item.medianDays)) / step) * step;
+      const maxTick = Math.ceil(Math.max(0, ...stats.map((item) => item.medianDays)) / step) * step || step;
+      const scale = (value) => left + ((value - minTick) / (maxTick - minTick)) * (right - left);
+      const fastest = stats.filter((item) => item.medianDays === stats[0].medianDays);
+      const slowest = stats.filter((item) => item.medianDays === stats[stats.length - 1].medianDays);
+      const highlighted = new Set([...fastest, ...slowest].map((item) => item.university));
+
+      svg.replaceChildren(svgElement("desc", { id: "q5-chart-description" },
+        "Median days on market for all 11 university areas. Accent color marks the fastest and slowest median areas."));
+      for (let tick = minTick; tick <= maxTick; tick += step) {
+        const x = scale(tick);
+        svg.append(svgElement("line", { x1: x, y1: top - 12, x2: x, y2: top + rowHeight * stats.length - 5, class: "chart-grid" }));
+        setSvgText(svg, x, 54, `${tick}.0`, "chart-axis", "middle");
+      }
+      setSvgText(svg, (left + right) / 2, 24, "Median days on market (days)", "chart-axis", "middle");
+      svg.append(svgElement("text", {
+        x: 22,
+        y: 280,
+        class: "chart-axis",
+        transform: "rotate(-90 22 280)",
+        "text-anchor": "middle"
+      }, "Campus area"));
+
+      stats.forEach((item, index) => {
+        const y = top + index * rowHeight + 10;
+        const x = scale(item.medianDays);
+        const isHighlighted = highlighted.has(item.university);
+        const group = svgElement("g", {
+          "aria-label": `${item.university}: median ${percent.format(item.medianDays)} days across ${item.count.toLocaleString("en-US")} qualifying sales`
+        });
+        group.append(svgElement("title", {}, `${item.university}: ${percent.format(item.medianDays)} days median; ${item.count.toLocaleString("en-US")} qualifying sales`));
+        group.append(svgElement("text", {
+          x: left - 14,
+          y: y + 4,
+          class: isHighlighted ? "chart-label chart-highlight" : "chart-label",
+          "text-anchor": "end"
+        }, item.university));
+        group.append(svgElement("line", {
+          x1: scale(0),
+          y1: y,
+          x2: x,
+          y2: y,
+          stroke: isHighlighted ? "var(--accent)" : "#aab2bf",
+          "stroke-width": 2
+        }));
+        group.append(svgElement("circle", {
+          cx: x,
+          cy: y,
+          r: 6,
+          class: isHighlighted ? "chart-highlight" : "chart-neutral"
+        }));
+        group.append(svgElement("text", {
+          x: x + 10,
+          y: y + 4,
+          class: "chart-value"
+        }, `${percent.format(item.medianDays)} days`));
+        svg.append(group);
+      });
+    }
+
+    function drawQ6Chart(stats) {
+      const svg = document.querySelector("#q6-chart");
+      const left = 455;
+      const right = 820;
+      const top = 88;
+      const rowHeight = 34;
+      const step = 0.5;
+      const maxTick = Math.ceil(Math.max(...stats.map((item) => item.taxRatePercent)) / step) * step || step;
+      const scale = (value) => left + (value / maxTick) * (right - left);
+      const lowest = stats.filter((item) => Math.abs(item.taxRatePercent - stats[0].taxRatePercent) < 1e-10);
+      const highest = stats.filter((item) => Math.abs(item.taxRatePercent - stats[stats.length - 1].taxRatePercent) < 1e-10);
+      const highlighted = new Set([...lowest, ...highest].map((item) => item.university));
+
+      svg.replaceChildren(svgElement("desc", { id: "q6-chart-description" },
+        "Total annual property tax as a percentage of total sale price for all 11 university areas. Accent color marks the lowest and highest tax burdens."));
+      for (let tick = 0; tick <= maxTick + 1e-10; tick += step) {
+        const x = scale(tick);
+        svg.append(svgElement("line", { x1: x, y1: top - 12, x2: x, y2: top + rowHeight * stats.length - 5, class: "chart-grid" }));
+        setSvgText(svg, x, 54, `${percent.format(tick)}%`, "chart-axis", "middle");
+      }
+      setSvgText(svg, (left + right) / 2, 24, "Annual property tax / sale price (%)", "chart-axis", "middle");
+      svg.append(svgElement("text", {
+        x: 22,
+        y: 280,
+        class: "chart-axis",
+        transform: "rotate(-90 22 280)",
+        "text-anchor": "middle"
+      }, "Campus area"));
+
+      stats.forEach((item, index) => {
+        const y = top + index * rowHeight + 10;
+        const end = scale(item.taxRatePercent);
+        const isHighlighted = highlighted.has(item.university);
+        const group = svgElement("g", {
+          "aria-label": `${item.university}: ${percent.format(item.taxRatePercent)} percent, ${currency.format(item.taxTotal)} annual tax over ${currency.format(item.priceTotal)} sale price across ${item.count.toLocaleString("en-US")} qualifying sales`
+        });
+        group.append(svgElement("title", {}, `${item.university}: ${percent.format(item.taxRatePercent)}%; ${currency.format(item.taxTotal)} annual tax / ${currency.format(item.priceTotal)} sale price; ${item.count.toLocaleString("en-US")} qualifying sales`));
+        group.append(svgElement("text", {
+          x: left - 14,
+          y: y + 4,
+          class: isHighlighted ? "chart-label chart-highlight" : "chart-label",
+          "text-anchor": "end"
+        }, item.university));
+        group.append(svgElement("rect", {
+          x: left,
+          y: y - 8,
+          width: end - left,
+          height: 16,
+          rx: 4,
+          class: isHighlighted ? "chart-highlight" : "chart-neutral"
+        }));
+        group.append(svgElement("text", {
+          x: end + 8,
+          y: y + 4,
+          class: "chart-value"
+        }, `${percent.format(item.taxRatePercent)}%`));
+        svg.append(group);
+      });
     }
 
     function rankCities(cities, priceKey) {
@@ -554,7 +712,7 @@
 
     function showError(message) {
       document.querySelector("#load-status").textContent = "Unable to load data.";
-      for (const id of ["q1-answer", "q2-answer", "q3-answer", "q4-answer"]) {
+      for (const id of ["q1-answer", "q2-answer", "q3-answer", "q4-answer", "q5-answer", "q6-answer"]) {
         document.querySelector(`#${id}`).textContent = message;
         document.querySelector(`#${id}`).classList.add("error");
       }
@@ -584,11 +742,44 @@
           city.allPrices.push(price);
           if (price >= MIN_VALID_PRICE && price <= MAX_VALID_PRICE) city.validPrices.push(price);
 
-          if (!campuses.has(row.university)) campuses.set(row.university, { university: row.university, prices2024: [], prices2025: [] });
+          if (!campuses.has(row.university)) {
+            campuses.set(row.university, {
+              university: row.university,
+              prices2024: [],
+              prices2025: [],
+              marketDays: [],
+              taxTotal: 0,
+              priceTotal: 0,
+              taxCount: 0
+            });
+          }
+          const campus = campuses.get(row.university);
           if (price >= MIN_VALID_PRICE && price <= MAX_VALID_PRICE) {
             const year = row.sale_date.slice(0, 4);
-            if (year === "2024") campuses.get(row.university).prices2024.push(price);
-            if (year === "2025") campuses.get(row.university).prices2025.push(price);
+            if (year === "2024") campus.prices2024.push(price);
+            if (year === "2025") campus.prices2025.push(price);
+
+            const listDate = row.list_date.trim();
+            const contractDate = row.contract_date.trim();
+            if (listDate && contractDate) {
+              const listedAt = Date.parse(`${listDate}T00:00:00Z`);
+              const contractedAt = Date.parse(`${contractDate}T00:00:00Z`);
+              if (!Number.isFinite(listedAt) || !Number.isFinite(contractedAt)) {
+                throw new Error("The dataset contains an invalid listing or contract date.");
+              }
+              campus.marketDays.push((contractedAt - listedAt) / 86400000);
+            }
+
+            const taxText = row.tax_annual_amount.trim();
+            if (taxText) {
+              const tax = Number(taxText);
+              if (!Number.isFinite(tax)) throw new Error("The dataset contains an invalid annual property tax.");
+              if (tax > 0 && tax < 0.1 * price) {
+                campus.taxTotal += tax;
+                campus.priceTotal += price;
+                campus.taxCount += 1;
+              }
+            }
           }
         });
 
@@ -638,11 +829,28 @@
             };
           })
           .sort((a, b) => b.changePercent - a.changePercent);
+        const q5Stats = [...campuses.values()]
+          .filter((campus) => campus.marketDays.length)
+          .map((campus) => ({
+            ...campus,
+            count: campus.marketDays.length,
+            medianDays: median(campus.marketDays)
+          }))
+          .sort((a, b) => a.medianDays - b.medianDays || a.university.localeCompare(b.university));
+        const q6Stats = [...campuses.values()]
+          .filter((campus) => campus.taxCount && campus.priceTotal)
+          .map((campus) => ({
+            ...campus,
+            count: campus.taxCount,
+            taxRatePercent: (campus.taxTotal / campus.priceTotal) * 100
+          }))
+          .sort((a, b) => a.taxRatePercent - b.taxRatePercent || a.university.localeCompare(b.university));
 
         if (!q1Stats.length || !q2Stats.length || allMeanRanks.length !== 18 || validMeanRanks.length !== 18) {
           throw new Error("The dataset does not contain enough city prices to calculate all four report sections.");
         }
         if (q4Stats.length !== 11) throw new Error("The dataset does not contain 2024 and 2025 valid prices for all 11 campus areas.");
+        if (q5Stats.length !== 11 || q6Stats.length !== 11) throw new Error("The dataset does not contain qualifying Q5 and Q6 records for all 11 campus areas.");
 
         const q1Winner = q1Stats[0];
         document.querySelector("#q1-answer").textContent =
@@ -746,6 +954,21 @@
         });
         document.querySelector("#q4-status").hidden = true;
         document.querySelector("#q4-table").hidden = false;
+
+        const fastestAreas = q5Stats.filter((item) => item.medianDays === q5Stats[0].medianDays);
+        const slowestAreas = q5Stats.filter((item) => item.medianDays === q5Stats[q5Stats.length - 1].medianDays);
+        document.querySelector("#q5-answer").textContent =
+          `Slowest (highest median): ${slowestAreas.map((item) => `${item.university} at ${percent.format(item.medianDays)} days across ${item.count.toLocaleString("en-US")} qualifying sales`).join("; ")}. Fastest (lowest median): ${fastestAreas.map((item) => `${item.university} at ${percent.format(item.medianDays)} days across ${item.count.toLocaleString("en-US")} qualifying sales`).join("; ")}${fastestAreas.length > 1 ? " (tie)" : ""}.`;
+        drawQ5Chart(q5Stats);
+
+        const lowestTaxAreas = q6Stats.filter((item) => Math.abs(item.taxRatePercent - q6Stats[0].taxRatePercent) < 1e-10);
+        const highestTaxAreas = q6Stats.filter((item) => Math.abs(item.taxRatePercent - q6Stats[q6Stats.length - 1].taxRatePercent) < 1e-10);
+        const taxDescription = (item) =>
+          `${item.university} at ${percent.format(item.taxRatePercent)}% (${currency.format(item.taxTotal)} annual tax / ${currency.format(item.priceTotal)} sale price across ${item.count.toLocaleString("en-US")} qualifying sales)`;
+        document.querySelector("#q6-answer").textContent =
+          `Highest tax burden: ${highestTaxAreas.map(taxDescription).join("; ")}. Lowest tax burden: ${lowestTaxAreas.map(taxDescription).join("; ")}${lowestTaxAreas.length > 1 || highestTaxAreas.length > 1 ? " (tie)" : ""}.`;
+        drawQ6Chart(q6Stats);
+
         document.querySelector("#load-status").textContent = "";
       } catch (error) {
         showError(error instanceof Error ? error.message : "The report could not be calculated.");
